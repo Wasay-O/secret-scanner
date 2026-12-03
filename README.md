@@ -15,11 +15,35 @@ Requires Node.js 18 or newer. No packages to install.
 ```bash
 node cli.js path/to/project           # list findings
 node cli.js path/to/project --json    # the same, as JSON
+node cli.js path/to/repo --history    # every commit, not just today's files
 npm run demo                          # scan a made-up project and show the output
+npm run history                       # scan this repository's own history
 npm test                              # run the tests
 ```
 
 Exit codes: `0` nothing found, `1` secrets found, `2` a usage or read error. That makes it usable in CI, where a finding fails the build.
+
+## Git history, which is the part that matters
+
+Deleting a secret from a file removes it from the next commit and from nothing else. The old commit still holds it, and anyone who clones the repository can read it with `git show`. `.gitignore` does not help either: it stops a file being added, it does not remove one that was added before.
+
+`--history` scans the lines each commit *added*, so the same secret is reported once, at the commit that introduced it, rather than again in every later commit that left it alone:
+
+```
+node cli.js . --history
+node cli.js . --history --max-commits 50
+```
+
+```
+a1b2c3d  config.js:12  GitHub token  ghp_...k3J9
+4e5f6a7  scripts/deploy.js:3  Slack token  xoxb...LmN
+
+2 possible secret(s) in 2 commit(s). Deleting a file does not remove it from the history, so revoke the value first. Rewriting history is a separate job.
+```
+
+Why added lines only: a secret added in commit 1 and left alone in commits 2 to 40 is one problem, not forty. Scanning the whole of every commit's diff would report it forty times and bury the finding that matters. The commit id is in the output so you can go straight to it.
+
+The cost is real: a big repository is a lot of text to scan. `--max-commits` limits how far back it goes, and a scan of this project's own history is part of the tests.
 
 ## What it finds
 
@@ -48,15 +72,18 @@ Each finding shows only the first four and last four characters of the match. Th
 
 - `lib/rules.js`: the patterns.
 - `lib/scan.js`: reads files, applies the rules and the placeholder and randomness checks, and redacts results.
+- `lib/history.js`: reads `git log`, keeps the lines each commit added, and scans those.
 - `cli.js`: the command-line tool.
 - `examples/fake-values.js`: made-up values used by the tests and the demo.
 - `examples/demo.js`: builds a fake project in a temporary folder and scans it.
-- `test/`: tests for the rules, the scanner, and the command-line exit codes.
+- `test/`: tests for the rules, the scanner, git history, and the command-line exit codes.
 - `WRITEUP.md`: what the project shows and what it doesn't.
 
 ## Limitations
 
 - It looks for known shapes and for quoted passwords. It can miss a secret in an unusual format, and it can report something that isn't a secret.
 - It only reads text files. Secrets inside images, archives, or compiled files are not found.
-- It does not check whether a secret still works, and it does not scan git history. A secret that was committed and then deleted still exists in history.
+- It does not check whether a secret still works.
+- `--history` reads what git keeps locally. Commits that were never fetched, and secrets that were rewritten out of history, are not visible to it. It also does not remove anything: rewriting history is a separate, deliberate job, and revoking the value is the part that actually protects you.
+- The history scan is not part of CI here. It is run by the tests against throwaway repositories, and by `npm run history` against this one.
 - If a real secret is found, revoke or rotate it first. Removing it from the code does not make it safe.

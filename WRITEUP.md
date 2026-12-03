@@ -15,6 +15,8 @@ A small Node.js command-line tool with no dependencies. It walks a folder, reads
 
 Every finding is redacted before it is printed, and the exit code makes it usable in CI.
 
+The tool also reads git history: `--history` runs `git log` with patches, keeps only the lines each commit added, and scans those. That is where most real leaks live, because deleting a file does not delete the commit that added it.
+
 ## Decisions worth explaining
 
 - **Redaction by default.** The report is meant to be pasted into tickets and chats, so it should never contain a whole secret. The tests check this.
@@ -23,6 +25,18 @@ Every finding is redacted before it is printed, and the exit code makes it usabl
 - **Explicit ignore marker.** Sometimes a value really is public. A visible marker, which reviewers can see, is better than a hidden exclusion list.
 - **The scanner scans itself.** The CI workflow runs the scanner on its own repository. Test values are built at runtime, so the repository stays clean and the check stays meaningful.
 - **Fake secrets built from pieces.** Writing a complete secret-shaped string into the repository would trigger GitHub's own push protection and could confuse other scanners.
+- **History scanning reads added lines only.** Scanning every commit's full diff would report one old secret once per later commit that left it alone, which buries it. Added lines give one finding, at the commit that caused it, with the commit id in the output so you can go and look.
+
+## The history scan, and what it does not do
+
+The first version of this project scanned the working tree only, and the README said so. That was honest and useless: the leak that matters is usually already committed, and the fix people reach for — delete the file, add it to `.gitignore` — removes nothing. The old commit still holds the value and `git show` still prints it.
+
+So the scan moved to `git log`. Two decisions came out of doing it:
+
+- **Added lines, not whole diffs.** A secret added in commit 1 and left alone in commits 2 to 40 is one problem. Reporting it forty times is technically accurate and practically useless.
+- **Report, do not rewrite.** The tool tells you where the value is and which commit introduced it. Rewriting history is a separate, deliberate operation with its own risks, and the actual protection is revoking the value, which no scanner can do for you.
+
+The tests build throwaway repositories, commit a fake secret, delete it in a later commit, and assert the finding still appears at the first commit. That test would have been impossible against the working-tree scanner, which is the point.
 
 ## What I learned
 
@@ -34,10 +48,11 @@ Every finding is redacted before it is printed, and the exit code makes it usabl
 
 - Known shapes only. New token formats need new rules.
 - The randomness check is a heuristic. A strong password that happens to have low variety can be missed, and a weak word-based value can be reported.
-- It doesn't check whether a secret is still valid, and it doesn't read git history.
+- It doesn't check whether a secret is still valid.
+- History scanning sees only commits that exist locally, so it cannot find what was never fetched or was already rewritten away.
 
 ## Next steps I would take
 
-- Scan git history, not just the current files.
 - Add more rules from real provider documentation, and test each one against its documented example.
 - Add a `--fail-on` option so a team can choose which rules block a build.
+- Scan pull request diffs before merge, which is where a pre-commit hook and a CI job catch things the history scan finds too late.

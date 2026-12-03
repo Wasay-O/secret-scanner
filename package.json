@@ -1,7 +1,7 @@
 {
   "name": "secret-scanner",
   "version": "1.0.0",
-  "description": "Finds likely secrets (API keys, tokens, private keys, hard-coded passwords) in files. Output is redacted.",
+  "description": "Finds likely secrets (API keys, tokens, private keys, hard-coded passwords) in files and in git history. Output is redacted.",
   "private": true,
   "type": "module",
   "engines": {
@@ -9,6 +9,7 @@
   },
   "scripts": {
     "scan": "node cli.js",
+    "history": "node cli.js . --history",
     "demo": "node examples/demo.js",
     "test": "node --test"
   }
