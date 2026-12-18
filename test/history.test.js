@@ -200,7 +200,7 @@ test("--history prints the commit, the file, and a redacted value", async () => 
     const result = run([dir, "--history"]);
     assert.equal(result.status, 1);
     assert.match(result.stdout, new RegExp(first.slice(0, 7)));
-    assert.match(result.stdout, /GitHub token/);
+    assert.match(result.stdout, /config\.js:1  GitHub token  \[REDACTED\](?:\r?\n|$)/);
     assert.ok(!result.stdout.includes(secret), "the full secret was printed");
     assert.match(result.stdout, /Deleting a file does not remove it from the history/);
   } finally {
@@ -217,6 +217,7 @@ test("--history --json is parseable and keeps the commit", async () => {
     const findings = JSON.parse(result.stdout);
     assert.equal(findings.length, 1);
     assert.match(findings[0].commit, /^[0-9a-f]{7}$/);
+    assert.equal(findings[0].match, "[REDACTED]");
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

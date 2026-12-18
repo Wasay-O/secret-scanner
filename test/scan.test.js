@@ -27,17 +27,18 @@ test("findings report file and line numbers", () => {
   assert.equal(findings[0].line, 2);
 });
 
-test("a finding never contains the whole secret", () => {
-  const secret = FAKE.githubToken();
-  const findings = scanText(`token: ${secret}`, "x");
-  assert.equal(findings.length, 1);
-  assert.ok(!JSON.stringify(findings).includes(secret), "full secret leaked into the report");
-  assert.equal(findings[0].match, redact(secret));
+test("findings fully mask token matches and generic assignments", () => {
+  const text = `token: ${FAKE.githubToken()}\n${assignment("db_password", FAKE.hardCodedPassword())}`;
+  const findings = scanText(text, "x");
+  assert.deepEqual(findings.map(({ rule, match }) => ({ rule, match })), [
+    { rule: "github-token", match: "[REDACTED]" },
+    { rule: "generic-secret", match: "[REDACTED]" },
+  ]);
 });
 
-test("redact keeps only the start and end", () => {
-  assert.equal(redact("abcdefghijkl"), "abcd...ijkl");
-  assert.equal(redact("short"), "*****");
+test("redact uses the same marker regardless of value length", () => {
+  assert.equal(redact("abcdefghijkl"), "[REDACTED]");
+  assert.equal(redact("short"), "[REDACTED]");
 });
 
 test("the AWS documentation example key is not reported", () => {

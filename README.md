@@ -1,6 +1,6 @@
 # Secret Scanner
 
-A command-line tool that scans files and folders for likely secrets: cloud access keys, service tokens, private key blocks, and hard-coded passwords. It prints each finding with its location, and the secret itself is always redacted.
+A command-line tool that scans files and folders for likely secrets: cloud access keys, service tokens, private key blocks, and hard-coded passwords. Text and JSON reports replace matched values with `[REDACTED]` while retaining the finding's location and type.
 
 > **Authorship:** Written by AI (Claude) as a practice project. It is not a replacement for a maintained tool such as gitleaks or GitHub secret scanning.
 
@@ -35,8 +35,8 @@ node cli.js . --history --max-commits 50
 ```
 
 ```
-a1b2c3d  config.js:12  GitHub token  ghp_...k3J9
-4e5f6a7  scripts/deploy.js:3  Slack token  xoxb...LmN
+a1b2c3d  config.js:12  GitHub token  [REDACTED]
+4e5f6a7  scripts/deploy.js:3  Slack token  [REDACTED]
 
 2 possible secret(s) in 2 commit(s). Deleting a file does not remove it from the history, so revoke the value first. Rewriting history is a separate job.
 ```

@@ -22,8 +22,11 @@ test("exit code 1 and redacted output when a secret is found", async () => {
   try {
     const result = run([dir]);
     assert.equal(result.status, 1);
-    assert.match(result.stdout, /GitHub token/);
-    assert.ok(!result.stdout.includes(secret), "full secret printed");
+    const line = result.stdout.split(/\r?\n/).find((line) => line.includes("GitHub token"));
+    assert.match(line ?? "", /file\.txt:1  GitHub token  \[REDACTED\]$/);
+    for (const value of [secret, secret.slice(0, 4), secret.slice(-4)]) {
+      assert.ok(!result.stdout.includes(value) && !result.stderr.includes(value), "secret or fragment printed");
+    }
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
@@ -40,14 +43,19 @@ test("exit code 0 when nothing is found", async () => {
   }
 });
 
-test("--json prints a parseable list", async () => {
-  const dir = await folderWith(`token: ${FAKE.slackToken()}\n`);
+test("--json prints fully redacted findings", async () => {
+  const secret = FAKE.slackToken();
+  const dir = await folderWith(`token: ${secret}\n`);
   try {
     const result = run([dir, "--json"]);
     assert.equal(result.status, 1);
     const findings = JSON.parse(result.stdout);
     assert.equal(findings.length, 1);
     assert.equal(findings[0].rule, "slack-token");
+    assert.equal(findings[0].match, "[REDACTED]");
+    for (const value of [secret, secret.slice(0, 4), secret.slice(-4)]) {
+      assert.ok(!result.stdout.includes(value) && !result.stderr.includes(value), "secret or fragment printed");
+    }
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
